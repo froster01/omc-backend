@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 
 import authRoutes from './routes/auth.routes';
 import ordersRoutes from './routes/orders.routes';
+import ordersSseRoutes from './routes/orders-sse.routes';
 import shiftsRoutes from './routes/shifts.routes';
 import paymentTypesRoutes from './routes/payment-types.routes';
 import tablesRoutes from './routes/tables.routes';
@@ -39,6 +40,7 @@ app.get('/health', (req, res) => {
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/orders', ordersRoutes);
+app.use('/api/orders', ordersSseRoutes); // SSE endpoint
 app.use('/api/shifts', shiftsRoutes);
 app.use('/api/payment-types', paymentTypesRoutes);
 app.use('/api/tables', tablesRoutes);

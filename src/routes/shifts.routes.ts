@@ -1,35 +1,29 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { prisma } from '../config/database';
 import { requireAuth } from '../middleware/auth.middleware';
+import { getCurrentShift, getShiftById } from '../services/shifts/current-shift.service';
+import { 
+  getNextShiftNumber, 
+  canCloseShift, 
+  validateShiftCashAmount,
+  calculateCashVariance 
+} from '../services/shifts/shift-rules.service';
+import { summarizeShiftReport } from '../services/shifts/shift-report.service';
 
 const router = Router();
 
 // GET /api/shifts/current - Get current open shift
 router.get('/current', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const shift = await prisma.shift.findFirst({
-      where: { status: 'OPEN' },
-      include: {
-        orders: {
-          include: {
-            items: {
-              include: {
-                item: true,
-                variant: true,
-                modifiers: {
-                  include: { modifier: true },
-                },
-              },
-            },
-            table: true,
-            paymentType: true,
-          },
-        },
-        cashMovements: true,
-      },
-    });
+    const shift = await getCurrentShift();
 
-    res.json({ shift });
+    if (!shift) {
+      res.json({ shift: null });
+      return;
+    }
+
+    const fullShift = await getShiftById(shift.id);
+    res.json({ shift: fullShift });
   } catch (error) {
     next(error);
   }
@@ -40,33 +34,28 @@ router.post('/open', requireAuth, async (req: Request, res: Response, next: Next
   try {
     const { startingCash } = req.body;
 
-    if (startingCash === undefined || startingCash < 0) {
-      res.status(400).json({ error: 'Valid starting cash amount is required' });
-      return;
-    }
+    // Validate starting cash using service
+    const validatedStartingCash = validateShiftCashAmount(startingCash);
 
     // Check if there's already an open shift
-    const existingShift = await prisma.shift.findFirst({
-      where: { status: 'OPEN' },
-    });
+    const existingShift = await getCurrentShift();
 
     if (existingShift) {
       res.status(400).json({ error: 'A shift is already open' });
       return;
     }
 
-    // Get the next shift number
-    const lastShift = await prisma.shift.findFirst({
-      orderBy: { shiftNumber: 'desc' },
+    // Get the next shift number using service
+    const allShifts = await prisma.shift.findMany({
+      select: { shiftNumber: true },
     });
-
-    const shiftNumber = (lastShift?.shiftNumber || 0) + 1;
+    const shiftNumber = getNextShiftNumber(allShifts);
 
     const shift = await prisma.shift.create({
       data: {
         shiftNumber,
         status: 'OPEN',
-        startingCash: startingCash.toString(),
+        startingCash: validatedStartingCash.toString(),
         openedAt: new Date(),
         nextOrderNumber: 1,
       },
@@ -87,29 +76,28 @@ router.post('/close', requireAuth, async (req: Request, res: Response, next: Nex
   try {
     const { actualCash, note } = req.body;
 
-    if (actualCash === undefined || actualCash < 0) {
-      res.status(400).json({ error: 'Valid actual cash amount is required' });
-      return;
-    }
+    // Validate actual cash using service
+    const validatedActualCash = validateShiftCashAmount(actualCash);
 
-    const shift = await prisma.shift.findFirst({
-      where: { status: 'OPEN' },
-      include: {
-        orders: true,
-      },
-    });
+    const shift = await getCurrentShift();
 
     if (!shift) {
       res.status(400).json({ error: 'No open shift found' });
       return;
     }
 
-    // Validate all orders are in final state
-    const pendingOrders = shift.orders.filter(
-      (order) => !['DONE', 'CANCELLED'].includes(order.status)
-    );
+    const fullShift = await getShiftById(shift.id);
 
-    if (pendingOrders.length > 0) {
+    if (!fullShift) {
+      res.status(400).json({ error: 'Shift not found' });
+      return;
+    }
+
+    // Validate all orders are in final state using service
+    if (!canCloseShift(fullShift.orders)) {
+      const pendingOrders = fullShift.orders.filter(
+        (order) => !['DONE', 'CANCELLED'].includes(order.status)
+      );
       res.status(400).json({ 
         error: 'Cannot close shift with pending orders',
         pendingCount: pendingOrders.length,
@@ -117,37 +105,33 @@ router.post('/close', requireAuth, async (req: Request, res: Response, next: Nex
       return;
     }
 
-    // Calculate expected cash
-    const cashOrders = shift.orders.filter(
-      (order) => order.paymentTypeId && order.status !== 'CANCELLED'
-    );
-
-    const cashMovements = await prisma.cashMovement.findMany({
-      where: { shiftId: shift.id },
+    // Calculate cash variance using shift report service
+    const shiftSummary = summarizeShiftReport({
+      shiftId: shift.id,
+      startingCash: parseFloat(shift.startingCash.toString()),
+      actualCash: validatedActualCash,
+      orders: fullShift.orders.map(order => ({
+        shiftId: order.shiftId,
+        status: order.status,
+        total: parseFloat(order.total.toString()),
+        cashReceived: order.cashReceived ? parseFloat(order.cashReceived.toString()) : null,
+        cashChange: order.cashChange ? parseFloat(order.cashChange.toString()) : null,
+        paymentType: order.paymentType,
+      })),
+      movements: fullShift.cashMovements.map(m => ({
+        shiftId: m.shiftId,
+        type: m.type,
+        amount: parseFloat(m.amount.toString()),
+      })),
     });
-
-    const startingCash = parseFloat(shift.startingCash.toString());
-    const cashFromOrders = cashOrders.reduce(
-      (sum, order) => sum + parseFloat(order.total.toString()),
-      0
-    );
-    const cashIn = cashMovements
-      .filter((m) => m.type === 'CASH_IN')
-      .reduce((sum, m) => sum + parseFloat(m.amount.toString()), 0);
-    const cashOut = cashMovements
-      .filter((m) => m.type === 'CASH_OUT')
-      .reduce((sum, m) => sum + parseFloat(m.amount.toString()), 0);
-
-    const expectedCash = startingCash + cashFromOrders + cashIn - cashOut;
-    const cashVariance = actualCash - expectedCash;
 
     const closedShift = await prisma.shift.update({
       where: { id: shift.id },
       data: {
         status: 'CLOSED',
         closedAt: new Date(),
-        actualCash: actualCash.toString(),
-        cashVariance: cashVariance.toString(),
+        actualCash: validatedActualCash.toString(),
+        cashVariance: shiftSummary.cashVariance !== null ? shiftSummary.cashVariance.toString() : null,
         closedNote: note || null,
       },
       include: {
@@ -191,9 +175,7 @@ router.post('/cash-movements', requireAuth, async (req: Request, res: Response, 
       return;
     }
 
-    const shift = await prisma.shift.findFirst({
-      where: { status: 'OPEN' },
-    });
+    const shift = await getCurrentShift();
 
     if (!shift) {
       res.status(400).json({ error: 'No open shift found' });
@@ -243,27 +225,7 @@ router.get('/history', requireAuth, async (req: Request, res: Response, next: Ne
 // GET /api/shifts/:id - Get single shift by ID
 router.get('/:id', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const shift = await prisma.shift.findUnique({
-      where: { id: req.params.id },
-      include: {
-        orders: {
-          include: {
-            items: {
-              include: {
-                item: true,
-                variant: true,
-                modifiers: {
-                  include: { modifier: true },
-                },
-              },
-            },
-            table: true,
-            paymentType: true,
-          },
-        },
-        cashMovements: true,
-      },
-    });
+    const shift = await getShiftById(req.params.id);
 
     if (!shift) {
       res.status(404).json({ error: 'Shift not found' });

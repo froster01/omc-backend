@@ -2,15 +2,17 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { prisma } from '../config/database';
 import { requireAuth, AuthenticatedRequest } from '../middleware/auth.middleware';
 import { OrderStatus } from '@prisma/client';
+import { getCurrentShift } from '../services/shifts/current-shift.service';
+import { serializeStaffOrderSummary } from '../services/orders/order-serialization.service';
+import { validateCashPayment } from '../services/payments/cash-drawer.service';
+import { getPaidOrderStatus } from '../services/orders/status-flow.service';
 
 const router = Router();
 
 // GET /api/orders - Get all orders for current shift
 router.get('/', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const shift = await prisma.shift.findFirst({
-      where: { status: 'OPEN' },
-    });
+    const shift = await getCurrentShift();
 
     if (!shift) {
       res.json({ orders: [] });
@@ -155,30 +157,20 @@ router.post('/:id/payment', requireAuth, async (req: Request, res: Response, nex
       return;
     }
 
-    // Validate cash payment
-    if (paymentType.type === 'CASH') {
-      if (cashReceived === undefined) {
-        res.status(400).json({ error: 'Cash received amount is required for cash payments' });
-        return;
-      }
-
-      const total = parseFloat(order.total.toString());
-      if (cashReceived < total) {
-        res.status(400).json({ error: 'Cash received is less than order total' });
-        return;
-      }
-    }
-
-    const cashChange = paymentType.type === 'CASH' && cashReceived !== undefined
-      ? cashReceived - parseFloat(order.total.toString())
-      : null;
+    // Validate and calculate cash payment using service
+    const total = parseFloat(order.total.toString());
+    const { cashReceived: validatedCashReceived, cashChange } = validateCashPayment({
+      paymentType,
+      total,
+      cashReceived,
+    });
 
     const updatedOrder = await prisma.order.update({
       where: { id: req.params.id },
       data: {
         status: 'PAID_SYNCING',
         paymentTypeId,
-        cashReceived: cashReceived ? cashReceived.toString() : null,
+        cashReceived: validatedCashReceived !== null ? validatedCashReceived.toString() : null,
         cashChange: cashChange !== null ? cashChange.toString() : null,
         paidAt: new Date(),
       },
