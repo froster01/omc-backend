@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import dotenv from 'dotenv';
 
 import authRoutes from './routes/auth.routes';
+import customerRoutes from './routes/customer.routes';
 import ordersRoutes from './routes/orders.routes';
 import ordersSseRoutes from './routes/orders-sse.routes';
 import shiftsRoutes from './routes/shifts.routes';
@@ -22,7 +23,10 @@ const PORT = process.env.PORT || 3001;
 // Middleware
 app.use(helmet());
 app.use(cors({
-  origin: process.env.ALLOWED_ORIGINS?.split(',') || '*',
+  origin: [
+    process.env.CUSTOMER_FRONTEND_URL || 'http://localhost:3000',
+    ...(process.env.ALLOWED_ORIGINS?.split(',').filter(Boolean) || []),
+  ],
   credentials: true,
 }));
 app.use(express.json());
@@ -39,6 +43,7 @@ app.get('/health', (req, res) => {
 
 // API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/customer', customerRoutes); // Customer endpoints (public)
 app.use('/api/orders', ordersRoutes);
 app.use('/api/orders', ordersSseRoutes); // SSE endpoint
 app.use('/api/shifts', shiftsRoutes);

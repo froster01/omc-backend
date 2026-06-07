@@ -6,6 +6,8 @@ import { getCurrentShift } from '../services/shifts/current-shift.service';
 import { serializeStaffOrderSummary } from '../services/orders/order-serialization.service';
 import { validateCashPayment } from '../services/payments/cash-drawer.service';
 import { getPaidOrderStatus } from '../services/orders/status-flow.service';
+import { notifyOrderUpdate } from '../services/realtime/customer-sse.service';
+import { getCustomerOrderDetails } from '../services/orders/customer-order.service';
 
 const router = Router();
 
@@ -117,6 +119,15 @@ router.patch('/:id/status', requireAuth, async (req: Request, res: Response, nex
       },
     });
 
+    // Notify customer SSE clients about order update
+    try {
+      const customerOrder = await getCustomerOrderDetails(req.params.id);
+      notifyOrderUpdate(req.params.id, customerOrder);
+    } catch (error) {
+      console.error('Error notifying customer SSE:', error);
+      // Don't fail the request if SSE notification fails
+    }
+
     res.json({ order: updatedOrder });
   } catch (error) {
     next(error);
@@ -188,6 +199,14 @@ router.post('/:id/payment', requireAuth, async (req: Request, res: Response, nex
         paymentType: true,
       },
     });
+
+    // Notify customer SSE clients about payment update
+    try {
+      const customerOrder = await getCustomerOrderDetails(req.params.id);
+      notifyOrderUpdate(req.params.id, customerOrder);
+    } catch (error) {
+      console.error('Error notifying customer SSE:', error);
+    }
 
     res.json({ order: updatedOrder });
   } catch (error) {

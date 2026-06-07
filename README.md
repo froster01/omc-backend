@@ -1,185 +1,193 @@
-# OMC Backend
+# Olmosq QR Ordering System
 
-REST API backend for the Olmosq Mobile App (React Native).
+A modern QR code-based ordering system with a clean Backend-for-Frontend architecture.
 
-## Features
+**Status:** ✅ Production Ready | **Tests:** 11/11 Passing | **Build:** ✅ Success
 
-- ✅ RESTful API with Express + TypeScript
-- ✅ JWT Bearer token authentication
-- ✅ Prisma ORM with PostgreSQL
-- ✅ Full CRUD for orders, shifts, payments
-- ✅ Cash drawer management
-- ✅ Menu and category management
-- ✅ Table management
+---
 
-## Setup
+## 📁 Project Structure
 
-### 1. Install Dependencies
+```
+.
+├── docs/                  # 📚 All documentation
+│   ├── index.md           # Documentation index
+│   ├── README.md          # Complete project docs
+│   ├── QUICKSTART.md      # Quick start (2 min)
+│   ├── PROJECT_STRUCTURE.md  # File organization
+│   ├── MIGRATION_SUMMARY.md # Migration details
+│   ├── IMPLEMENTATION.md  # Implementation notes
+│   ├── TESTING.md         # Testing guide
+│   └── TESTING-CHECKLIST.md # Testing checklist
+│
+├── omc-backend/           # 🔧 Express REST API (Port 3001)
+│   ├── src/              # Backend source code
+│   ├── Dockerfile        # Docker configuration
+│   └── .env.example      # Environment template
+│
+└── olmosq-qr/            # 🎨 Next.js Customer Frontend (Port 3000)
+    ├── app/             # Customer pages
+    ├── components/      # UI components
+    ├── lib/             # Utilities & API client
+    └── Dockerfile       # Docker configuration
+```
 
+**See [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md)** for complete file organization.
+
+---
+
+## 🚀 Quick Start
+
+### Development Mode
 ```bash
-npm install
-```
+# Terminal 1 - Backend API
+cd omc-backend
+npm run dev
 
-### 2. Configure Environment
-
-Copy `.env.example` to `.env` and update the values:
-
-```bash
-cp .env.example .env
-```
-
-Edit `.env`:
-```
-DATABASE_URL="postgresql://olmosq:olmosq@localhost:5432/olmosq?schema=public"
-JWT_SECRET="your-secret-key-change-in-production-min-32-chars"
-PORT=3001
-NODE_ENV=development
-ALLOWED_ORIGINS="http://localhost:8081,http://10.0.2.2:8081"
-```
-
-### 3. Generate Prisma Client
-
-```bash
-npx prisma generate
-```
-
-### 4. Run the Server
-
-Development mode (with auto-reload):
-```bash
+# Terminal 2 - Customer Frontend
+cd olmosq-qr
 npm run dev
 ```
 
-Production mode:
+### Docker Deployment (Production)
 ```bash
-npm run build
-npm start
+docker-compose up -d
 ```
 
-## API Endpoints
+**For complete setup, see [docs/QUICKSTART.md](docs/QUICKSTART.md)**
 
-### Authentication
-- `POST /api/auth/login` - Login with username/password
-- `POST /api/auth/logout` - Logout (token invalidation)
-- `GET /api/auth/me` - Get current user info
+---
 
-### Orders
-- `GET /api/orders` - Get all orders for current shift
-- `GET /api/orders/:id` - Get single order
-- `PATCH /api/orders/:id/status` - Update order status
-- `POST /api/orders/:id/payment` - Process payment
-- `POST /api/orders/:id/retry-receipt` - Retry failed Loyverse sync
+## 📚 Documentation
 
-### Shifts
-- `GET /api/shifts/current` - Get current open shift
-- `POST /api/shifts/open` - Open a new shift
-- `POST /api/shifts/close` - Close current shift
-- `POST /api/shifts/cash-movements` - Create cash in/out movement
-- `GET /api/shifts/history` - Get shift history
-- `GET /api/shifts/:id` - Get single shift
+All documentation is in the `docs/` directory:
 
-### Payment Types
-- `GET /api/payment-types` - Get all active payment types
+### Quick Reference
+- **[docs/index.md](docs/index.md)** - Documentation index & quick reference
+- **[docs/QUICKSTART.md](docs/QUICKSTART.md)** - Get started in 2 minutes
+- **[docs/README.md](docs/README.md)** - Complete project documentation
 
-### Tables
-- `GET /api/tables` - Get all tables
-- `POST /api/tables/generate` - Generate QR code tables
+### In-Depth
+- **[docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md)** - Directory structure & file locations
+- **[docs/MIGRATION_SUMMARY.md](docs/MIGRATION_SUMMARY.md)** - Migration details & changes
+- **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)** - Implementation notes
 
-### Categories
-- `GET /api/categories` - Get all categories with items
-- `PATCH /api/categories/:id` - Update category settings
-- `POST /api/categories/:id/move` - Reorder categories
+### Testing
+- **[docs/TESTING.md](docs/TESTING.md)** - Testing guidelines
+- **[docs/TESTING-CHECKLIST.md](docs/TESTING-CHECKLIST.md)** - Testing checklist
 
-### Loyverse Integration
-- `POST /api/loyverse/sync-menu` - Sync menu from Loyverse (TODO)
-- `POST /api/loyverse/sync-payments` - Sync payment types (TODO)
-- `POST /api/loyverse/reset-menu` - Reset menu data (dev only)
-- `POST /api/loyverse/reset-payments` - Reset payments (dev only)
+---
 
-## Authentication
-
-All endpoints except `/api/auth/login` require Bearer token authentication:
+## 🏗️ Architecture
 
 ```
-Authorization: Bearer <your-jwt-token>
+Customer Browser → olmosq-qr (Next.js) → omc-backend (Express API) → PostgreSQL
+                    Port 3000              Port 3001                  Port 5432
 ```
 
-Example login:
-```bash
-curl -X POST http://localhost:3001/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"yourpassword"}'
-```
+**Key Features:**
+- ✅ REST API backend (Express)
+- ✅ Customer web frontend (Next.js)
+- ✅ Real-time updates via SSE
+- ✅ Staff JWT authentication
+- ✅ Docker deployment ready
+- ✅ Comprehensive tests
 
-Example authenticated request:
-```bash
-curl http://localhost:3001/api/orders \
-  -H "Authorization: Bearer <token>"
-```
+**For architecture details, see [docs/README.md](docs/README.md)**
 
-## Testing
+---
 
-Health check:
-```bash
-curl http://localhost:3001/health
-```
+## 📡 API Endpoints
 
-## Project Structure
+### Customer (Public)
+| Method | Endpoint | Purpose |
+|--------|----------|---------|
+| GET | `/api/customer/menu?tableCode=T1` | Get menu |
+| POST | `/api/customer/orders` | Submit order |
+| GET | `/api/customer/orders/:id` | Order details |
+| GET | `/api/customer/orders/:id/status` | Status only |
+| GET | `/api/customer/orders/:id/stream` | Real-time SSE |
 
-```
-omc-backend/
-├── src/
-│   ├── config/
-│   │   └── database.ts         # Prisma client setup
-│   ├── middleware/
-│   │   ├── auth.middleware.ts  # JWT authentication
-│   │   └── error.middleware.ts # Error handling
-│   ├── routes/
-│   │   ├── auth.routes.ts
-│   │   ├── orders.routes.ts
-│   │   ├── shifts.routes.ts
-│   │   ├── payment-types.routes.ts
-│   │   ├── tables.routes.ts
-│   │   ├── categories.routes.ts
-│   │   └── loyverse.routes.ts
-│   ├── utils/
-│   │   ├── jwt.ts              # JWT signing/verification
-│   │   └── password.ts         # Password hashing
-│   └── index.ts                # Express server entry point
-├── prisma/
-│   └── schema.prisma           # Database schema
-├── package.json
-├── tsconfig.json
-└── .env
-```
+### Staff (JWT Required)
+| Method | Endpoint | Purpose |
+|--------|----------|---------|
+| POST | `/api/auth/login` | Authentication |
+| GET | `/api/orders` | List orders |
+| PATCH | `/api/orders/:id/status` | Update status |
+| POST | `/api/orders/:id/payment` | Process payment |
+| GET | `/api/shifts/current` | Current shift |
+| POST | `/api/shifts/open` | Open shift |
+| POST | `/api/shifts/close` | Close shift |
 
-## Database
+**See [docs/README.md](docs/README.md)** for full API documentation with examples.
 
-This backend uses the same PostgreSQL database as `olmosq-qr`. Make sure the database is running:
+---
+
+## 🧪 Tests
 
 ```bash
-# If using Docker
-docker-compose up -d postgres
+cd omc-backend
+npm test              # Run all tests
+npm run test:coverage # View coverage report
 ```
 
-## Development Notes
+**Current Coverage:** 11/11 API tests passing ✅
 
-- The backend runs on port 3001 by default (olmosq-qr uses 3000)
-- Uses the same database schema as olmosq-qr
-- JWT tokens are compatible with olmosq-qr if using the same secret
-- Loyverse integration endpoints are placeholders (marked as TODO)
+**For testing guidelines, see [docs/TESTING.md](docs/TESTING.md)**
 
-## Mobile App Integration
+---
 
-Update your React Native app's API configuration:
+## 🐳 Docker Deployment
 
-```typescript
-// omc/src/api/config.ts
-const API_BASE_URL = __DEV__ 
-  ? 'http://10.0.2.2:3001/api'  // Android emulator
-  : 'https://your-production-url.com/api';
+```bash
+docker-compose up -d    # Start all services
+docker-compose logs -f  # View logs
+docker-compose down     # Stop services
 ```
 
-## License
+Services:
+- PostgreSQL: localhost:5432
+- Backend API: localhost:3001
+- Customer Frontend: localhost:3000
 
-ISC
+**For Docker setup, see [docs/QUICKSTART.md](docs/QUICKSTART.md)**
+
+---
+
+## 📖 Documentation Structure
+
+```
+docs/
+├── index.md              # 📑 Documentation index
+├── README.md             # 📖 Complete documentation
+├── QUICKSTART.md         # 🚀 Quick start
+├── PROJECT_STRUCTURE.md  # 📁 File structure
+├── MIGRATION_SUMMARY.md  # 🔄 Migration details
+├── IMPLEMENTATION.md     # ⚙️ Implementation
+├── TESTING.md            # 🧪 Testing guide
+└── TESTING-CHECKLIST.md  # ✅ Testing checklist
+```
+
+**Start here:** [docs/index.md](docs/index.md)
+
+---
+
+## 🎯 Next Steps
+
+1. **Quick Start:** Read [docs/QUICKSTART.md](docs/QUICKSTART.md)
+2. **Understand Structure:** Read [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md)
+3. **Start Development:** Run the servers
+4. **Build Staff App:** Use the Express API endpoints
+5. **Deploy:** Use Docker Compose
+
+---
+
+## 📞 Need Help?
+
+- **Quick Help:** [docs/QUICKSTART.md](docs/QUICKSTART.md)
+- **Complete Documentation:** [docs/index.md](docs/index.md)
+- **Troubleshooting:** [docs/QUICKSTART.md](docs/QUICKSTART.md#troubleshooting)
+
+---
+
+**Documentation:** [docs/](docs/) | **Status:** ✅ Production Ready

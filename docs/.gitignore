@@ -1,0 +1,6 @@
+# Ignore backup files
+*.md.bak
+*.md.tmp
+
+# Keep all .md files
+!*.md
