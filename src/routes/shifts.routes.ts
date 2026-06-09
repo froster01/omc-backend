@@ -1,7 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { prisma } from '../config/database';
 import { requireAuth } from '../middleware/auth.middleware';
-import { getCurrentShift, getShiftById } from '../services/shifts/current-shift.service';
+import { getCurrentShift, getShiftById, invalidateCurrentShift } from '../services/shifts/current-shift.service';
 import { 
   getNextShiftNumber, 
   canCloseShift, 
@@ -64,6 +64,9 @@ router.post('/open', requireAuth, async (req: Request, res: Response, next: Next
         cashMovements: true,
       },
     });
+
+    // Invalidate current shift cache after opening a new shift
+    invalidateCurrentShift();
 
     res.json({ shift });
   } catch (error) {
@@ -153,6 +156,9 @@ router.post('/close', requireAuth, async (req: Request, res: Response, next: Nex
         cashMovements: true,
       },
     });
+
+    // Invalidate cached current shift so subsequent reads reflect the closure
+    invalidateCurrentShift();
 
     res.json({ shift: closedShift });
   } catch (error) {

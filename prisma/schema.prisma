@@ -84,20 +84,20 @@ model PaymentType {
 }
 
 model Shift {
-  id              String      @id @default(cuid())
-  shiftNumber     Int         @unique
-  status          ShiftStatus @default(OPEN)
-  openedAt        DateTime    @default(now())
+  id              String         @id @default(cuid())
+  shiftNumber     Int            @unique
+  status          ShiftStatus    @default(OPEN)
+  openedAt        DateTime       @default(now())
   closedAt        DateTime?
-  nextOrderNumber Int         @default(1)
-  startingCash    Decimal     @default(0) @db.Decimal(10, 2)
-  actualCash      Decimal?    @db.Decimal(10, 2)
-  cashVariance    Decimal?    @db.Decimal(10, 2)
+  nextOrderNumber Int            @default(1)
+  startingCash    Decimal        @default(0) @db.Decimal(10, 2)
+  actualCash      Decimal?       @db.Decimal(10, 2)
+  cashVariance    Decimal?       @db.Decimal(10, 2)
   closedNote      String?
   orders          Order[]
   cashMovements   CashMovement[]
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
   @@index([status])
   @@index([openedAt])
@@ -142,12 +142,12 @@ model Order {
   createdAt             DateTime              @default(now())
   updatedAt             DateTime              @updatedAt
 
+  @@unique([shiftId, shiftOrderNumber])
   @@index([status])
   @@index([shiftId])
   @@index([tableCode])
   @@index([createdAt])
   @@index([paidAt])
-  @@unique([shiftId, shiftOrderNumber])
 }
 
 model OrderItem {
@@ -189,6 +189,14 @@ model LoyverseSyncLog {
   createdAt    DateTime @default(now())
 
   @@index([orderId])
+}
+
+model LoyverseSyncMetadata {
+  id           String   @id @default(cuid())
+  type         String   @unique
+  lastSyncedAt DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }
 
 model StaffPushSubscription {

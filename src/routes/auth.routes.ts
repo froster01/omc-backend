@@ -55,29 +55,17 @@ router.post('/logout', requireAuth, (req: Request, res: Response) => {
 });
 
 // GET /api/auth/me
-router.get('/me', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const { staffUserId } = (req as AuthenticatedRequest).staff;
+router.get('/me', requireAuth, (req: Request, res: Response) => {
+  // User is already fetched and validated by requireAuth middleware
+  const { user } = (req as AuthenticatedRequest).staff;
 
-    const user = await prisma.staffUser.findUnique({
-      where: { id: staffUserId },
-    });
-
-    if (!user || !user.isActive) {
-      res.status(401).json({ error: 'User not found' });
-      return;
-    }
-
-    res.json({
-      user: {
-        id: user.id,
-        username: user.username,
-        displayName: null,
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
+  res.json({
+    user: {
+      id: user.id,
+      username: user.username,
+      displayName: null,
+    },
+  });
 });
 
 export default router;

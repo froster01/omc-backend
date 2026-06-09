@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { requireAuth } from '../middleware/auth.middleware';
 import { prisma } from '../config/database';
+import { getCurrentShift } from '../services/shifts/current-shift.service';
 import { serializeStaffOrderSummary } from '../services/orders/order-serialization.service';
 
 const router = Router();
@@ -24,9 +25,7 @@ router.get('/stream', requireAuth, async (req: Request, res: Response) => {
 
   // Send current orders immediately
   try {
-    const shift = await prisma.shift.findFirst({
-      where: { status: 'OPEN' },
-    });
+    const shift = await getCurrentShift();
 
     if (shift) {
       const orders = await prisma.order.findMany({
